@@ -206,10 +206,10 @@ function valorAtual(s) {
   const u = document.createElement('small'); u.textContent = s.un;
   s.valor.replaceChildren(num(x, s.casas, s.sinal), u);
   if (baixa) u.textContent += ' (baixa)';
-  // Pedido do usuário: corrente em vermelho quando a bateria está carregando.
-  const carregando = s.id === 'a' && x > 0;
-  if (s.id === 'a' && x) u.textContent += carregando ? ' carregando' : ' gastando';
-  s.valor.classList.toggle('alerta', baixa || carregando);
+  // Pedido do usuário: corrente em vermelho quando a bateria está descarregando.
+  const descarregando = s.id === 'a' && x < 0;
+  if (s.id === 'a' && x) u.textContent += descarregando ? ' descarregando' : ' carregando';
+  s.valor.classList.toggle('alerta', baixa || descarregando);
 }
 
 const NS = 'http://www.w3.org/2000/svg';
