@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maris Automação</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Maris">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1420" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef3f7" media="(prefers-color-scheme: light)">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="icon" href="icone.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  color-scheme:light;
+  --fundo:#eef3f7; --cartao:#ffffff; --linha:#dbe4ec; --trilho:#e4ebf1;
+  --texto:#13202c; --texto2:#546677;
+  --bateria:#008a72; --geladeira:#257de0;
+  --bom:#008a17; --atencao:#9a6700; --critico:#c93536;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --fundo:#0b1420; --cartao:#122031; --linha:#22344a; --trilho:#1c2d41;
+  --texto:#eef4f9; --texto2:#9db0c2;
+  --bateria:#00a888; --geladeira:#338ced;
+  --bom:#35c04b; --atencao:#e0a52a; --critico:#f27476;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fundo);color:var(--texto);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 28px) calc(env(safe-area-inset-left) + 16px)}
+main,header,#exemplo{max-width:1060px;margin-inline:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:15px;margin:0;font-weight:600}
+[hidden]{display:none!important}
+.estado{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--texto2)}
+.estado i{width:9px;height:9px;border-radius:50%;background:var(--texto2);flex:none}
+.estado.ok i{background:var(--bom)} .estado.ruim i{background:var(--critico)}
+.cartao{background:var(--cartao);border-radius:16px;padding:16px;min-width:0}
+.periodos{display:flex;gap:6px;margin:0 0 12px}
+button{font:inherit;color:inherit;cursor:pointer}
+.periodos button{flex:1;max-width:110px;min-height:42px;border:0;border-radius:11px;background:transparent;color:var(--texto2)}
+.periodos button[aria-pressed=true]{background:var(--cartao);color:var(--texto);font-weight:620}
+:focus-visible{outline:2px solid var(--geladeira);outline-offset:2px}
+.graficos{display:grid;gap:12px;grid-template-columns:1fr;transition:opacity .2s}
+@media(min-width:720px){.graficos{grid-template-columns:1fr 1fr}}
+.graficos.carregando{opacity:.45}
+.cab{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:8px}
+.cab strong{display:block;font-size:36px;line-height:1.15;font-weight:650;letter-spacing:-.02em;white-space:nowrap}
+.cab strong small{font-size:.55em;font-weight:600;letter-spacing:0;margin-left:.15em}
+.cab strong.alerta{color:var(--critico)}
+.cab span{color:var(--texto2);font-size:13px;text-align:right;line-height:1.45;font-variant-numeric:tabular-nums;white-space:pre-line}
+.graf{position:relative;height:180px;touch-action:pan-y}
+.graf svg{display:block;width:100%;height:100%;overflow:visible}
+.graf text{fill:var(--texto2);font-size:12px;font-variant-numeric:tabular-nums}
+.dica{position:absolute;top:0;pointer-events:none;background:var(--texto);color:var(--cartao);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
+.dica b{font-size:15px;margin-right:6px}
+.vazio{position:absolute;inset:0;display:grid;place-items:center;color:var(--texto2);font-size:14px;text-align:center}
+#entrada{max-width:430px;margin:8vh auto 0}
+#entrada p{color:var(--texto2);margin:8px 0 16px}
+#entrada label{display:block;font-weight:600;margin-bottom:6px}
+#entrada input{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--linha);background:var(--fundo);color:var(--texto)}
+#entrada button{width:100%;margin-top:12px;min-height:46px;border:0;border-radius:10px;background:#1b64be;color:#fff;font-weight:620}
+#erro{color:var(--critico);margin:10px 0 0;font-size:15px}
+#exemplo{background:var(--atencao);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+@media (prefers-color-scheme:dark){#exemplo{color:#1a1300}}
+.sair{background:none;border:0;padding:10px 0;color:var(--texto2);font-size:14px;text-decoration:underline}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="exemplo" hidden>Dados de exemplo, só para ver o visual.</div>
+<header>
+  <h1>Maris Automação</h1>
+  <div class="estado" id="estado" role="status"><i></i><span></span></div>
+</header>
+
+<main id="entrada" class="cartao" hidden>
+  <h2>Primeiro acesso neste aparelho</h2>
+  <p>Cole a chave de leitura do canal. Ela fica guardada só neste aparelho.</p>
+  <form id="formulario">
+    <label for="chave">Chave de leitura</label>
+    <input id="chave" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    <button>Entrar</button>
+    <p id="erro" role="alert" hidden></p>
+  </form>
+</main>
+
+<main id="painel" hidden>
+  <div class="periodos" id="periodos" role="group" aria-label="Período dos gráficos"></div>
+  <section class="graficos" id="graficos"></section>
+
+  <button class="sair" id="sair">Esquecer a chave neste aparelho</button>
+</main>
+
+<script>
+'use strict';
+const CANAL = 3629273, SOC_MINIMO = 20;
+// Antes disto o campo 7 guardava a célula 4 (e a geladeira ainda sem a correção).
+const INICIO_GELADEIRA = Date.parse('2026-12-25T12:17:00Z');
+const HORA = 3600e3, DIA = 24 * HORA;
+const PERIODOS = {
+  '1 h':    {ms: HORA,     media: 0,  recarga: 10 * 60e3},
+  '6 h':    {ms: 6 * HORA, media: 0,  recarga: 10 * 60e3},
+  '24 h':   {ms: DIA,      media: 10, recarga: 5 * 60e3},
+  '7 dias': {ms: 7 * DIA,  media: 60, recarga: 15 * 60e3},
+};
+const SERIES = [
+  {id: 'gel', titulo: 'Geladeira', un: '°C', casas: 1, cor: '--geladeira', minimo: 2},
+  {id: 'soc', titulo: 'Carga da bateria', un: '%', casas: 0, cor: '--bateria', minimo: 10, teto: 100},
+  {id: 'a', titulo: 'Corrente de consumo', un: 'A', casas: 1, cor: '--bateria', minimo: 4, sinal: true, zero: true},
+  {id: 'v', titulo: 'Tensão da bateria', un: 'V', casas: 2, cor: '--bateria', minimo: 0.4},
+];
+const DEMO = new URLSearchParams(location.search).has('demo');
+const $ = id => document.getElementById(id);
+const mem = {ler: k => { try { return localStorage.getItem(k); } catch { return null; } },
+             por: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }};
+let chave = mem.ler('maris_chave') || '';
+let periodo = PERIODOS[mem.ler('maris_periodo')] ? mem.ler('maris_periodo') : '6 h';
+let dados = [], ultimo = null, pedido = 0, carregadoEm = 0, semRede = false;
+
+const num = (x, casas, sinal) => x == null ? '--' :
+  (sinal && x > 0 ? '+' : '') + x.toLocaleString('pt-BR', {minimumFractionDigits: casas, maximumFractionDigits: casas});
+const hora = t => new Date(t).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'});
+const diaHora = t => new Date(t).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'}) + ' ' + hora(t);
+
+function ponto(f) {
+  const n = k => { const x = parseFloat(f['field' + k]); return Number.isFinite(x) ? x : null; };
+  const t = Date.parse(f.created_at);
+  return {t, soc: n(1), v: n(2), a: n(3), gel: t >= INICIO_GELADEIRA ? n(7) : null};
+}
+class ChaveRecusada extends Error {}
+
+async function busca(params) {
+  if (DEMO) return exemplo(params);
+  const q = new URLSearchParams({api_key: chave, ...params});
+  const r = await fetch(`https://api.thingspeak.com/channels/${CANAL}/feeds.json?${q}`, {cache: 'no-store'});
+  if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) throw new ChaveRecusada();
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (!j || !Array.isArray(j.feeds)) throw new ChaveRecusada();
+  return j.feeds.map(ponto).filter(p => p.t);
+}
+const utc = t => new Date(t).toISOString().slice(0, 19).replace('T', ' ');
+
+async function carregaHistorico() {
+  const meu = ++pedido, p = PERIODOS[periodo], fim = Date.now(), ini = fim - p.ms;
+  $('graficos').classList.add('carregando');
+  try {
+    // No máximo 1 dia por pedido: o serviço devolve até 8000 leituras de cada vez.
+    const partes = [];
+    for (let i = ini; i < fim; i += DIA) {
+      const q = {start: utc(i), end: utc(Math.min(i + DIA, fim)), results: 8000};
+      if (p.media) { q.average = p.media; delete q.results; }
+      partes.push(busca(q));
+    }
+    const novo = (await Promise.all(partes)).flat().sort((x, y) => x.t - y.t);
+    if (meu !== pedido) return;
+    dados = novo; carregadoEm = Date.now(); semRede = false;
+    desenha();
+  } finally { if (meu === pedido) $('graficos').classList.remove('carregando'); }
+}
+
+async function carregaAgora() {
+  const r = await busca({results: 3});
+  semRede = false;
+  if (!r.length) return;
+  ultimo = r[r.length - 1];
+  if (!PERIODOS[periodo].media) {
+    const fim = dados.length ? dados[dados.length - 1].t : 0;
+    dados.push(...r.filter(p => p.t > fim));
+    const corte = Date.now() - PERIODOS[periodo].ms;
+    dados = dados.filter(p => p.t >= corte);
+  }
+  desenha();
+}
+
+function mostraEstado() {
+  const e = $('estado'), s = e.querySelector('span');
+  const idade = ultimo ? (Date.now() - ultimo.t) / 1000 : null;
+  let ok = false, txt = 'Carregando…';
+  if (semRede) txt = 'Sem internet neste aparelho';
+  else if (idade !== null) {
+    ok = idade < 90;
+    txt = ok ? `Ao vivo, ${hora(ultimo.t)}` :
+      `Sem dados do barco desde ${idade > 86400 ? diaHora(ultimo.t) : hora(ultimo.t)}`;
+  }
+  e.className = 'estado' + (ok ? ' ok' : (semRede || idade !== null) ? ' ruim' : '');
+  if (s.textContent !== txt) s.textContent = txt;
+}
+
+function desenha() {
+  mostraEstado();
+  for (const s of SERIES) { valorAtual(s); grafico(s); }
+}
+
+function valorAtual(s) {
+  const x = ultimo ? ultimo[s.id] : null, baixa = s.id === 'soc' && x != null && x <= SOC_MINIMO;
+  const u = document.createElement('small'); u.textContent = s.un;
+  s.valor.replaceChildren(num(x, s.casas, s.sinal), u);
+  if (baixa) u.textContent += ' (baixa)';
+  // Pedido do usuário: corrente em vermelho quando a bateria está carregando.
+  const carregando = s.id === 'a' && x > 0;
+  if (s.id === 'a' && x) u.textContent += carregando ? ' carregando' : ' gastando';
+  s.valor.classList.toggle('alerta', baixa || carregando);
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs, pai, texto) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (texto != null) e.textContent = texto;
+  pai.appendChild(e); return e;
+}
+function passo(faixa, n) {
+  const b = faixa / n, p = 10 ** Math.floor(Math.log10(b)), r = b / p;
+  return (r > 5 ? 10 : r > 2 ? 5 : r > 1 ? 2 : 1) * p;
+}
+
+function monta() {
+  for (const nome in PERIODOS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = nome; b.setAttribute('aria-pressed', nome === periodo);
+    b.onclick = () => {
+      periodo = nome; mem.por('maris_periodo', nome);
+      for (const x of $('periodos').children) x.setAttribute('aria-pressed', x === b);
+      carregaHistorico().catch(falha);
+    };
+    $('periodos').appendChild(b);
+  }
+  for (const s of SERIES) {
+    const c = document.createElement('div'); c.className = 'cartao';
+    const cab = document.createElement('div'); cab.className = 'cab';
+    const esq = document.createElement('div'), h = document.createElement('h2'); h.textContent = s.titulo;
+    s.valor = document.createElement('strong'); esq.append(h, s.valor);
+    s.resumo = document.createElement('span'); cab.append(esq, s.resumo);
+    s.caixa = document.createElement('div'); s.caixa.className = 'graf'; s.caixa.tabIndex = 0;
+    s.caixa.setAttribute('role', 'group'); s.caixa.setAttribute('aria-label', `Gráfico de ${s.titulo}. Use as setas para ler os valores.`);
+    c.append(cab, s.caixa); $('graficos').appendChild(c);
+    const mover = ev => { if (s.xs) dica(s, maisPerto(s, ev.clientX - s.caixa.getBoundingClientRect().left)); };
+    s.caixa.addEventListener('pointermove', mover);
+    s.caixa.addEventListener('pointerdown', mover);
+    s.caixa.addEventListener('pointerleave', () => dica(s, null));
+    s.caixa.addEventListener('blur', () => dica(s, null));
+    s.caixa.addEventListener('keydown', ev => {
+      const d = {ArrowLeft: -1, ArrowRight: 1}[ev.key];
+      if (!d || !s.pts || !s.pts.length) return;
+      ev.preventDefault();
+      dica(s, Math.max(0, Math.min(s.pts.length - 1, (s.sel ?? s.pts.length) + d)));
+    });
+  }
+}
+function maisPerto(s, x) {
+  let m = null, d = Infinity;
+  s.xs.forEach((v, i) => { const e = Math.abs(v - x); if (e < d) { d = e; m = i; } });
+  return m;
+}
+
+function grafico(s) {
+  const L = s.caixa.clientWidth, A = s.caixa.clientHeight;
+  if (!L) return;
+  const p = PERIODOS[periodo], fim = Date.now(), ini = fim - p.ms;
+  const pts = dados.filter(d => d[s.id] != null).map(d => ({t: d.t, y: d[s.id]}));
+  s.caixa.replaceChildren(); s.pts = pts; s.sel = null; s.xs = null; s.resumo.textContent = '';
+  if (!pts.length) {
+    const v = document.createElement('div'); v.className = 'vazio'; v.textContent = 'Sem dados neste período';
+    s.caixa.appendChild(v); return;
+  }
+  let min = Infinity, max = -Infinity;
+  for (const q of pts) { if (q.y < min) min = q.y; if (q.y > max) max = q.y; }
+  s.resumo.textContent = `mín. ${num(min, s.casas, s.sinal)}\nmáx. ${num(max, s.casas, s.sinal)}`;
+  let lo = min, hi = max;
+  if (s.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi - lo < s.minimo) { const c = (hi + lo) / 2; lo = c - s.minimo / 2; hi = c + s.minimo / 2; }
+  if (s.teto != null && hi > s.teto) { lo -= hi - s.teto; hi = s.teto; }
+  const ps = passo(hi - lo, 4);
+  lo = Math.floor(lo / ps + 1e-9) * ps; hi = Math.ceil(hi / ps - 1e-9) * ps;
+  const casas = Math.max(0, -Math.floor(Math.log10(ps) + 1e-9));
+  const esq = 40, dir = 10, topo = 10, base = 22;
+  const X = t => esq + (t - ini) / (fim - ini) * (L - esq - dir);
+  const Y = y => topo + (hi - y) / (hi - lo) * (A - topo - base);
+  const g = document.createElementNS(NS, 'svg');
+  g.setAttribute('viewBox', `0 0 ${L} ${A}`); g.setAttribute('aria-hidden', 'true');
+  for (let y = lo; y <= hi + ps / 2; y += ps) {
+    const z = s.zero && Math.abs(y) < ps / 1e3;
+    svg('line', {x1: esq, x2: L - dir, y1: Y(y), y2: Y(y), stroke: z ? 'var(--texto2)' : 'var(--linha)', 'stroke-width': 1}, g);
+    svg('text', {x: esq - 7, y: Y(y) + 4, 'text-anchor': 'end'}, g, num(Math.abs(y) < ps / 1e3 ? 0 : y, casas));
+  }
+  // Marcas do tempo em horas cheias do relógio local
+  const passoT = p.ms <= HORA ? 15 * 60e3 : p.ms <= 6 * HORA ? (L < 420 ? 2 : 1) * HORA : p.ms <= DIA ? (L < 420 ? 6 : 4) * HORA : (L < 420 ? 2 : 1) * DIA;
+  const fuso = new Date().getTimezoneOffset() * 60e3;
+  for (let t = Math.ceil((ini - fuso) / passoT) * passoT + fuso; t <= fim; t += passoT) {
+    const x = X(t); if (x < esq + 14 || x > L - 20) continue;
+    svg('text', {x, y: A - 4, 'text-anchor': 'middle'}, g,
+      p.ms > DIA ? new Date(t).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'}) : hora(t));
+  }
+  // Interrompe a linha onde faltaram dados, em vez de inventar uma reta
+  const falta = p.media ? p.media * 60e3 * 2.5 : 3 * 60e3;
+  const cor = `var(${s.cor})`, chao = s.zero ? Y(0) : Y(lo);
+  let trechos = [], tr = null;
+  pts.forEach((q, i) => { if (!tr || q.t - pts[i - 1].t > falta) trechos.push(tr = []); tr.push(q); });
+  for (const t of trechos) {
+    const d = t.map((q, i) => (i ? 'L' : 'M') + X(q.t).toFixed(1) + ' ' + Y(q.y).toFixed(1)).join('');
+    if (t.length === 1) { svg('circle', {cx: X(t[0].t), cy: Y(t[0].y), r: 2, fill: cor}, g); continue; }
+    svg('path', {d: `${d}L${X(t[t.length - 1].t).toFixed(1)} ${chao}L${X(t[0].t).toFixed(1)} ${chao}Z`, fill: cor, opacity: .12}, g);
+    svg('path', {d, fill: 'none', stroke: cor, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, g);
+  }
+  const u = pts[pts.length - 1];
+  svg('circle', {cx: X(u.t), cy: Y(u.y), r: 4.5, fill: cor, stroke: 'var(--cartao)', 'stroke-width': 2}, g);
+  s.mira = svg('g', {visibility: 'hidden'}, g);
+  svg('line', {y1: topo, y2: A - base, stroke: 'var(--texto2)', 'stroke-width': 1}, s.mira);
+  svg('circle', {r: 4.5, fill: cor, stroke: 'var(--cartao)', 'stroke-width': 2}, s.mira);
+  s.xs = pts.map(q => X(q.t)); s.ys = pts.map(q => Y(q.y));
+  s.dica = document.createElement('div'); s.dica.className = 'dica'; s.dica.hidden = true;
+  s.caixa.append(g, s.dica);
+}
+
+function dica(s, i) {
+  s.sel = i; if (!s.dica || !s.xs) return;
+  s.dica.hidden = i == null; s.mira.setAttribute('visibility', i == null ? 'hidden' : 'visible');
+  if (i == null) return;
+  const [l, c] = s.mira.children;
+  l.setAttribute('x1', s.xs[i]); l.setAttribute('x2', s.xs[i]);
+  c.setAttribute('cx', s.xs[i]); c.setAttribute('cy', s.ys[i]);
+  const b = document.createElement('b'); b.textContent = `${num(s.pts[i].y, s.casas, s.sinal)} ${s.un}`;
+  s.dica.replaceChildren(b, PERIODOS[periodo].ms > DIA ? diaHora(s.pts[i].t) : hora(s.pts[i].t));
+  const m = s.dica.offsetWidth / 2;
+  s.dica.style.left = Math.max(m, Math.min(s.caixa.clientWidth - m, s.xs[i])) + 'px';
+}
+
+function pedeChave(msg) {
+  $('painel').hidden = true; $('entrada').hidden = false; $('estado').hidden = true;
+  $('erro').hidden = !msg; $('erro').textContent = msg || '';
+}
+function falha(e) {
+  if (e instanceof ChaveRecusada) { chave = ''; mem.por('maris_chave', null); pedeChave('Essa chave não foi aceita. Confira se é a de leitura (Read) e tente de novo.'); return; }
+  semRede = true; mostraEstado();
+}
+async function abre() {
+  $('entrada').hidden = true; $('estado').hidden = false; $('painel').hidden = false;
+  mostraEstado();
+  try { await Promise.all([carregaAgora(), carregaHistorico()]); } catch (e) { falha(e); }
+}
+async function ciclo() {
+  if (document.hidden || $('painel').hidden) return;
+  try {
+    await carregaAgora();
+    if (Date.now() - carregadoEm > PERIODOS[periodo].recarga) await carregaHistorico();
+  } catch (e) { falha(e); }
+}
+
+$('formulario').onsubmit = async ev => {
+  ev.preventDefault();
+  chave = $('chave').value.trim();
+  try { await busca({results: 1}); } catch (e) {
+    if (e instanceof ChaveRecusada) return falha(e);
+    return pedeChave('Não consegui conectar. Verifique a internet e tente de novo.');
+  }
+  $('chave').value = ''; mem.por('maris_chave', chave); abre();
+};
+$('sair').onclick = () => { chave = ''; ultimo = null; dados = []; pedido++; mem.por('maris_chave', null); pedeChave(); };
+
+// Dados simulados: só com ?demo no endereço, e a página avisa no topo.
+function exemplo(q) {
+  const agora = Date.now(), f = t => {
+    const h = t / HORA, sol = Math.max(0, Math.sin((h - 9) / 12 * Math.PI));
+    return {t, soc: Math.round(78 + 14 * Math.sin((h - 14) / 12 * Math.PI)), v: 13.25 + .12 * sol + .02 * Math.sin(h * 9),
+            a: 22 * sol - 6 - 3 * (Math.sin(h * 7) > 0), gel: 2.6 + 1.3 * Math.sin(h * 5) + .2 * Math.sin(h * 23)};
+  };
+  if (q.results && !q.start) return [f(agora - 5e3)];
+  const i = Date.parse(q.start.replace(' ', 'T') + 'Z'), e = Date.parse(q.end.replace(' ', 'T') + 'Z'), ps = q.average ? q.average * 60e3 : 20e3, r = [];
+  for (let t = i; t <= e; t += ps) r.push(f(t));
+  return r;
+}
+
+monta();
+$('exemplo').hidden = !DEMO;
+if (chave || DEMO) abre(); else pedeChave();
+setInterval(ciclo, 20e3);
+setInterval(mostraEstado, 5e3);
+document.addEventListener('visibilitychange', ciclo);
+addEventListener('online', ciclo);
+let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => { if (!$('painel').hidden) desenha(); }, 120); });
+</script>
+</body>
+</html>
