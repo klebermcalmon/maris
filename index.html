@@ -10,33 +10,46 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Maris">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b1420" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#eef3f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1420">
+<script>
+// Fundo escolhido neste aparelho (azul é o padrão). Fica aqui em cima para a página não piscar ao abrir.
+function aplicaTema(t) {
+  document.documentElement.dataset.tema = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'claro' ? '#eef3f7' : '#0b1420';
+  document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = t === 'claro' ? 'default' : 'black-translucent';
+}
+let tema = 'azul';
+try { if (localStorage.getItem('maris_tema') === 'claro') tema = 'claro'; } catch {}
+aplicaTema(tema);
+</script>
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="icon" href="icone.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{
-  color-scheme:light;
-  --fundo:#eef3f7; --cartao:#ffffff; --linha:#dbe4ec; --trilho:#e4ebf1;
-  --texto:#13202c; --texto2:#546677;
-  --bateria:#008a72; --geladeira:#257de0;
-  --bom:#008a17; --atencao:#9a6700; --critico:#c93536;
-}
-@media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
   --fundo:#0b1420; --cartao:#122031; --linha:#22344a; --trilho:#1c2d41;
   --texto:#eef4f9; --texto2:#9db0c2;
   --bateria:#00a888; --geladeira:#338ced;
-  --bom:#35c04b; --atencao:#e0a52a; --critico:#f27476;
-}}
+  --bom:#35c04b; --atencao:#e0a52a; --sobre-atencao:#1a1300; --critico:#f27476;
+}
+:root[data-tema=claro]{
+  color-scheme:light;
+  --fundo:#eef3f7; --cartao:#ffffff; --linha:#dbe4ec; --trilho:#e4ebf1;
+  --texto:#13202c; --texto2:#546677;
+  --bateria:#008a72; --geladeira:#257de0;
+  --bom:#008a17; --atencao:#9a6700; --sobre-atencao:#ffffff; --critico:#c93536;
+}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fundo);color:var(--texto);
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 28px) calc(env(safe-area-inset-left) + 16px)}
 main,header,#exemplo{max-width:1060px;margin-inline:auto}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#tema{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:11px;background:var(--cartao);color:var(--texto2);font-size:14px}
+#tema i{width:16px;height:16px;border-radius:50%;border:1px solid var(--texto2)}
+[data-tema=azul] #tema i{background:#fff} [data-tema=claro] #tema i{background:#0b1420}
 h1{font-size:22px;line-height:1.2;margin:0;font-weight:650;letter-spacing:-.01em}
 h2{font-size:15px;margin:0;font-weight:600}
 [hidden]{display:none!important}
@@ -68,16 +81,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dica{position:absolute;top:0;pointer-events:none;background:var(--texto);color:var(--cartao);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
 .dica b{font-size:15px;margin-right:6px}
 .vazio{position:absolute;inset:0;display:grid;place-items:center;color:var(--texto2);font-size:14px;text-align:center}
-#exemplo{background:var(--atencao);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
-@media (prefers-color-scheme:dark){#exemplo{color:#1a1300}}
+#exemplo{background:var(--atencao);color:var(--sobre-atencao);border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="exemplo" hidden>Dados de exemplo, só para ver o visual.</div>
 <header>
-  <h1>Maris Automação</h1>
-  <div class="estado" id="estado" role="status"><i></i><span></span></div>
+  <div>
+    <h1>Maris Automação</h1>
+    <div class="estado" id="estado" role="status"><i></i><span></span></div>
+  </div>
+  <button type="button" id="tema"><i></i><span></span></button>
 </header>
 
 <main id="painel">
@@ -479,6 +494,9 @@ function exemplo(q) {
 monta();
 $('agora').onclick = () => vai(vista.ms, null);
 addEventListener('pointerdown', ev => { if (!ev.target.closest('.graf')) semDica(); });
+const rotuloTema = () => { $('tema').lastElementChild.textContent = tema === 'claro' ? 'Fundo azul' : 'Fundo branco'; };
+$('tema').onclick = () => { tema = tema === 'claro' ? 'azul' : 'claro'; mem.por('maris_tema', tema); aplicaTema(tema); rotuloTema(); };
+rotuloTema();
 $('exemplo').hidden = !DEMO;
 abre();
 setInterval(ciclo, 20e3);
