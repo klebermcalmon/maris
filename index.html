@@ -68,15 +68,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .dica{position:absolute;top:0;pointer-events:none;background:var(--texto);color:var(--cartao);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
 .dica b{font-size:15px;margin-right:6px}
 .vazio{position:absolute;inset:0;display:grid;place-items:center;color:var(--texto2);font-size:14px;text-align:center}
-#entrada{max-width:430px;margin:8vh auto 0}
-#entrada p{color:var(--texto2);margin:8px 0 16px}
-#entrada label{display:block;font-weight:600;margin-bottom:6px}
-#entrada input{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--linha);background:var(--fundo);color:var(--texto)}
-#entrada button{width:100%;margin-top:12px;min-height:46px;border:0;border-radius:10px;background:#1b64be;color:#fff;font-weight:620}
-#erro{color:var(--critico);margin:10px 0 0;font-size:15px}
 #exemplo{background:var(--atencao);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
 @media (prefers-color-scheme:dark){#exemplo{color:#1a1300}}
-.sair{background:none;border:0;padding:10px 0;color:var(--texto2);font-size:14px;text-decoration:underline}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -87,23 +80,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="estado" id="estado" role="status"><i></i><span></span></div>
 </header>
 
-<main id="entrada" class="cartao" hidden>
-  <h2>Primeiro acesso neste aparelho</h2>
-  <p>Cole a chave de leitura do canal. Ela fica guardada só neste aparelho.</p>
-  <form id="formulario">
-    <label for="chave">Chave de leitura</label>
-    <input id="chave" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-    <button>Entrar</button>
-    <p id="erro" role="alert" hidden></p>
-  </form>
-</main>
-
-<main id="painel" hidden>
+<main id="painel">
   <div class="periodos" id="periodos" role="group" aria-label="Período dos gráficos"></div>
   <div class="janela"><span id="janela"></span><button type="button" id="agora" hidden>Agora</button></div>
   <section class="graficos" id="graficos"></section>
-
-  <button class="sair" id="sair">Esquecer a chave neste aparelho</button>
 </main>
 
 <script>
@@ -129,11 +109,11 @@ const INICIO_CANAL = DEMO ? Date.now() - 30 * DIA : Date.parse('2026-12-24T00:00
 const $ = id => document.getElementById(id);
 const mem = {ler: k => { try { return localStorage.getItem(k); } catch { return null; } },
              por: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }};
-let chave = mem.ler('maris_chave') || '';
+mem.por('maris_chave', null);  // o canal é público desde 27/12/2026: apaga a chave guardada pela versão antiga
 // O que está na tela: largura em ms e fim (null = acompanha o momento atual). Vale para os quatro gráficos.
 let vista = {ms: PERIODOS[mem.ler('maris_periodo')] || PERIODOS['6 h'], fim: null};
 // O que foi baixado: intervalo, média usada e se vai até o momento atual
-let carga = null, carregando = false, esperaCarga = 0, quadro = 0;
+let carga = null, carregando = false, semServico = false, esperaCarga = 0, quadro = 0;
 let dados = [], ultimo = null, pedido = 0, semRede = false;
 const limites = () => { const fim = vista.fim ?? Date.now(); return {ini: fim - vista.ms, fim}; };
 const atalho = () => vista.fim === null ? Object.keys(PERIODOS).find(n => PERIODOS[n] === vista.ms) : undefined;
@@ -148,16 +128,15 @@ function ponto(f) {
   const t = Date.parse(f.created_at);
   return {t, soc: n(1), v: n(2), a: n(3), gel: t >= INICIO_GELADEIRA ? n(7) : null};
 }
-class ChaveRecusada extends Error {}
-
+// O serviço respondeu, mas sem os dados (canal privado ou fora do ar): não é falta de internet
+class ErroServico extends Error {}
 async function busca(params) {
   if (DEMO) return exemplo(params);
-  const q = new URLSearchParams({api_key: chave, ...params});
+  const q = new URLSearchParams(params);
   const r = await fetch(`https://api.thingspeak.com/channels/${CANAL}/feeds.json?${q}`, {cache: 'no-store'});
-  if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) throw new ChaveRecusada();
-  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.ok) throw new ErroServico('HTTP ' + r.status);
   const j = await r.json();
-  if (!j || !Array.isArray(j.feeds)) throw new ChaveRecusada();
+  if (!j || !Array.isArray(j.feeds)) throw new ErroServico('resposta inesperada');
   return j.feeds.map(ponto).filter(p => p.t);
 }
 const utc = t => new Date(t).toISOString().slice(0, 19).replace('T', ' ');
@@ -183,7 +162,7 @@ async function carregaHistorico() {
     }
     const novo = (await Promise.all(partes)).flat().sort((x, y) => x.t - y.t);
     if (meu !== pedido) return;
-    dados = novo; carga = {ini, fim, media, vivo: fim === agora, em: Date.now()}; semRede = false;
+    dados = novo; carga = {ini, fim, media, vivo: fim === agora, em: Date.now()}; semRede = semServico = false;
   } finally {
     if (meu === pedido) { carregando = false; $('graficos').classList.remove('carregando'); desenha(); }
   }
@@ -198,7 +177,7 @@ function pedeCarga() {
 
 async function carregaAgora() {
   const r = await busca({results: 3});
-  semRede = false;
+  semRede = semServico = false;
   if (!r.length) return;
   ultimo = r[r.length - 1];
   if (carga && carga.vivo && !carga.media) {
@@ -232,12 +211,13 @@ function mostraEstado() {
   const idade = ultimo ? (Date.now() - ultimo.t) / 1000 : null;
   let ok = false, txt = 'Carregando…';
   if (semRede) txt = 'Sem internet neste aparelho';
+  else if (semServico) txt = 'Serviço de dados indisponível';
   else if (idade !== null) {
     ok = idade < 90;
     txt = ok ? `Ao vivo, ${hora(ultimo.t)}` :
       `Sem dados do barco desde ${idade > 86400 ? diaHora(ultimo.t) : hora(ultimo.t)}`;
   }
-  e.className = 'estado' + (ok ? ' ok' : (semRede || idade !== null) ? ' ruim' : '');
+  e.className = 'estado' + (ok ? ' ok' : (semRede || semServico || idade !== null) ? ' ruim' : '');
   if (s.textContent !== txt) s.textContent = txt;
 }
 
@@ -467,37 +447,21 @@ function dica(s, i) {
   s.dica.style.left = Math.max(m, Math.min(s.caixa.clientWidth - m, s.xs[i])) + 'px';
 }
 
-function pedeChave(msg) {
-  $('painel').hidden = true; $('entrada').hidden = false; $('estado').hidden = true;
-  $('erro').hidden = !msg; $('erro').textContent = msg || '';
-}
 function falha(e) {
-  if (e instanceof ChaveRecusada) { chave = ''; mem.por('maris_chave', null); pedeChave('Essa chave não foi aceita. Confira se é a de leitura (Read) e tente de novo.'); return; }
-  semRede = true; mostraEstado();
+  if (e instanceof ErroServico) semServico = true; else semRede = true;
+  mostraEstado();
 }
 async function abre() {
-  $('entrada').hidden = true; $('estado').hidden = false; $('painel').hidden = false;
   mostraEstado();
   try { await Promise.all([carregaAgora(), carregaHistorico()]); } catch (e) { falha(e); }
 }
 async function ciclo() {
-  if (document.hidden || $('painel').hidden) return;
+  if (document.hidden) return;
   try {
     await carregaAgora();
     if (!carga || falta() || (vista.fim === null && Date.now() - carga.em > RECARGA[carga.media])) await carregaHistorico();
   } catch (e) { falha(e); }
 }
-
-$('formulario').onsubmit = async ev => {
-  ev.preventDefault();
-  chave = $('chave').value.trim();
-  try { await busca({results: 1}); } catch (e) {
-    if (e instanceof ChaveRecusada) return falha(e);
-    return pedeChave('Não consegui conectar. Verifique a internet e tente de novo.');
-  }
-  $('chave').value = ''; mem.por('maris_chave', chave); abre();
-};
-$('sair').onclick = () => { chave = ''; ultimo = null; dados = []; carga = null; pedido++; mem.por('maris_chave', null); pedeChave(); };
 
 // Dados simulados: só com ?demo no endereço, e a página avisa no topo.
 function exemplo(q) {
@@ -516,12 +480,12 @@ monta();
 $('agora').onclick = () => vai(vista.ms, null);
 addEventListener('pointerdown', ev => { if (!ev.target.closest('.graf')) semDica(); });
 $('exemplo').hidden = !DEMO;
-if (chave || DEMO) abre(); else pedeChave();
+abre();
 setInterval(ciclo, 20e3);
 setInterval(mostraEstado, 5e3);
 document.addEventListener('visibilitychange', ciclo);
 addEventListener('online', ciclo);
-let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => { if (!$('painel').hidden) desenha(); }, 120); });
+let espera; addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(() => { desenha(); }, 120); });
 </script>
 </body>
 </html>
