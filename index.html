@@ -61,6 +61,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cab span{color:var(--texto2);font-size:13px;text-align:right;line-height:1.45;font-variant-numeric:tabular-nums;white-space:pre-line}
 .graf{position:relative;height:180px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .graf>*{pointer-events:none}
+/* Aumenta a área de toque da faixa dos horários até a borda do cartão */
+.graf::after{content:'';position:absolute;left:-16px;right:-16px;bottom:-16px;height:16px}
 .graf svg{display:block;width:100%;height:100%;overflow:visible}
 .graf text{fill:var(--texto2);font-size:12px;font-variant-numeric:tabular-nums}
 .dica{position:absolute;top:0;pointer-events:none;background:var(--texto);color:var(--cartao);border-radius:8px;padding:5px 9px;font-size:13px;white-space:nowrap;transform:translateX(-50%)}
@@ -322,9 +324,11 @@ let gesto = null;
 function gestos(s) {
   const c = s.caixa, area = () => c.clientWidth - ESQ - DIR;
   const arrasta = (g, x) => vai(g.de.ms, g.fim0 - (x - g.x) / area() * g.de.ms);
+  // Na faixa dos horários, arrastar sempre move o indicador, mesmo com zoom
+  const naFaixa = y => y > c.getBoundingClientRect().bottom - 36;
   // Mouse: passar por cima lê o valor, arrastar move no tempo, a rodinha dá zoom
   c.addEventListener('pointerdown', ev => {
-    if (ev.pointerType === 'touch' || ev.button) return;
+    if (ev.pointerType === 'touch' || ev.button || naFaixa(ev.clientY)) return;
     c.setPointerCapture(ev.pointerId);
     gesto = {tipo: 'mouse', x: ev.clientX, de: vista, fim0: limites().fim};
   });
@@ -352,7 +356,7 @@ function gestos(s) {
     const ts = ev.touches;
     if (ts.length === 2) { ev.preventDefault(); semDica(); gesto = {tipo: 'pinca', de: vista, ...pinca(ts)}; }
     else if (ts.length === 1) {
-      gesto = {tipo: 'dedo', x: ts[0].clientX, y: ts[0].clientY, de: vista, fim0: limites().fim, livre: !!vista.zoom};
+      gesto = {tipo: 'dedo', x: ts[0].clientX, y: ts[0].clientY, de: vista, fim0: limites().fim, livre: !!vista.zoom && !naFaixa(ts[0].clientY)};
       if (!gesto.livre) le(s, ts[0].clientX);
     }
   }, {passive: false});
